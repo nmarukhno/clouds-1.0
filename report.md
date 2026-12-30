@@ -166,4 +166,75 @@
 | Audit Log | `data` | Append-only, репликация между AZ; внутренний доступ |
 | Вычислительный кластер (Slurm/K8s) | `isolated` | Полная изоляция от интернета; внешний балансировщик запрещён |
 | Локальный ИИ | `isolated` | Строго внутри защищённого контура; без выхода в интернет |
-```
+
+## 4. Схема сети
+
+```mermaid
+flowchart TB
+    subgraph INTERNET["🌐 Интернет"]
+        USERS["Пользователи<br/>САО / РАТАН-600 / СПб"]
+        MAIL_EXT["Внешние почтовые серверы"]
+    end
+
+    subgraph ONPREM["🏢 On-premise (192.168.0.0/16)"]
+        SAO["Площадка САО<br/>192.168.0.0–192.168.100.255<br/>RAID + прокси"]
+        RATAN["РАТАН-600<br/>192.168.101.0–192.168.200.255<br/>RAID + прокси"]
+        SPB["Филиал СПб<br/>192.168.201.0–192.168.255.255<br/>RAID + прокси"]
+    end
+
+    subgraph VPC["☁️ VPC 10.50.0.0/16"]
+        IGW["Internet Gateway"]
+
+        subgraph AZ1["AZ-1"]
+            PUB1["public /20<br/>ALB / NLB<br/>NAT-GW-az1"]
+            PRIV1["private /20<br/>frontend / API / messenger<br/>mail / IAM / monitoring"]
+            DATA1["data /20<br/>PostgreSQL primary<br/>Redis / RabbitMQ / MinIO / Audit"]
+            ISO1["isolated /20<br/>Slurm / K8s / Local AI"]
+        end
+
+        subgraph AZ2["AZ-2"]
+            PUB2["public /20<br/>ALB / NLB<br/>NAT-GW-az2"]
+            PRIV2["private /20<br/>frontend / API / messenger<br/>mail / IAM / monitoring"]
+            DATA2["data /20<br/>PostgreSQL sync standby<br/>Redis / RabbitMQ / MinIO / Audit"]
+            ISO2["isolated /20<br/>Slurm / K8s / Local AI"]
+        end
+
+        subgraph AZ3["AZ-3"]
+            PUB3["public /20<br/>ALB / NLB<br/>NAT-GW-az3"]
+            PRIV3["private /20<br/>frontend / API / messenger<br/>mail / IAM / monitoring"]
+            DATA3["data /20<br/>PostgreSQL async standby<br/>Redis / RabbitMQ / MinIO / Audit"]
+            ISO3["isolated /20<br/>Slurm / K8s / Local AI"]
+        end
+
+        VGW["Virtual Private Gateway"]
+    end
+
+    USERS --> IGW
+    MAIL_EXT --> IGW
+    IGW --> PUB1
+    IGW --> PUB2
+    IGW --> PUB3
+
+    PUB1 --> PRIV1
+    PUB2 --> PRIV2
+    PUB3 --> PRIV3
+
+    PRIV1 --> DATA1
+    PRIV2 --> DATA2
+    PRIV3 --> DATA3
+
+    DATA1 -.-> ISO1
+    DATA2 -.-> ISO2
+    DATA3 -.-> ISO3
+
+    SAO -->|Direct Connect + VPN| VGW
+    RATAN -->|Site-to-Site VPN| VGW
+    SPB -->|Site-to-Site VPN| VGW
+
+    VGW --> PUB1
+    VGW --> PUB2
+    VGW --> PUB3
+
+    SAO <-->|Full-Mesh VPN| RATAN
+    RATAN <-->|Full-Mesh VPN| SPB
+    SAO <-->|Full-Mesh VPN| SPB
