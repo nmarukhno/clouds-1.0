@@ -159,9 +159,9 @@
 
 | Площадка | Основной канал | Резервный канал | Подключение к VGW |
 |---|---|---|---|
-| **САО** (Лаб. корпус, Корпус информатики, БТА) | Direct Connect (выделенная линия) | Site-to-Site VPN | VGW |
-| **РАТАН-600** | Site-to-Site VPN | — (единственный канал) | VGW |
-| **Филиал СПб** | Site-to-Site VPN | — (единственный канал) | VGW |
+| **САО** | Direct Connect (выделенная линия) | Site-to-Site VPN | VGW |
+| **РАТАН-600** | Site-to-Site VPN | единственный канал | VGW |
+| **Филиал СПб** | Site-to-Site VPN | единственный канал | VGW |
 
 - **VGW (Virtual Private Gateway)** — точка входа в VPC для on-premise трафика.
 - Маршрут в data-подсетях: 192.168.0.0/16 -> VGW (доступ к наземным RAID-хранилищам и внутренним сервисам).
@@ -216,7 +216,7 @@ Security Groups — stateful-фильтры на уровне экземпляр
 | sg-iam | IAM (private) | TCP 443 из sg-alb, sg-api, sg-frontend | TCP 389/636 в on-premise LDAP (192.168.0.0/16) |
 | sg-monitoring | Prometheus/Grafana/Loki (private) | TCP 9090, 3000, 3100 из sg-monitoring и внутренних сетей | TCP 9100/9090 и т.п. к целевым узлам (scrape) |
 | sg-isolated | Slurm/K8s + Local AI (isolated) | Только из sg-isolated (local) | Только local — **без выхода в интернет и в другие подсети** |
-| sg-nat | NAT Gateway | — (NAT не имеет SG; управляется на уровне подсети) | — |
+| sg-nat | NAT Gateway | (NAT не имеет SG; управляется на уровне подсети) | — |
 
 **Ключевые правила:**
 - **БД открыта только для sg-api** — не для 0.0.0.0/0, не для sg-frontend, не для sg-alb. Это закрывает Контрольную точку 3.
